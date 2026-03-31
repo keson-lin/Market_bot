@@ -1,0 +1,88 @@
+name: Market Crawler
+
+on:
+  schedule:
+    # 台股開盤 (09:00 TST = 01:00 UTC)
+    - cron: "0 1 * * 1-5"
+
+    # 台股收盤 (13:30 TST = 05:30 UTC)
+    - cron: "30 5 * * 1-5"
+
+    # 美股開盤 (21:30 / 22:30 TST)
+    - cron: "30 13 * * 1-5"
+    - cron: "30 14 * * 1-5"
+
+    # 美股收盤 (04:00 / 05:00 TST)
+    - cron: "0 20 * * 1-5"
+    - cron: "0 21 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: market-crawler
+  cancel-in-progress: false
+
+jobs:
+  crawler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+      DISCORD_WEBHOOK_US: ${{ secrets.DISCORD_WEBHOOK_US }}
+      DISCORD_WEBHOOK_TW: ${{ secrets.DISCORD_WEBHOOK_TW }}
+      NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
+      NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
+      NOTION_DATABASE_ID_US: ${{ secrets.NOTION_DATABASE_ID_US }}
+      NOTION_DATABASE_ID_TW: ${{ secrets.NOTION_DATABASE_ID_TW }}
+      NOTION_DATABASE_ID_US_OPEN: ${{ secrets.NOTION_DATABASE_ID_US_OPEN }}
+      NOTION_DATABASE_ID_US_CLOSE: ${{ secrets.NOTION_DATABASE_ID_US_CLOSE }}
+      NOTION_DATABASE_ID_TW_OPEN: ${{ secrets.NOTION_DATABASE_ID_TW_OPEN }}
+      NOTION_DATABASE_ID_TW_CLOSE: ${{ secrets.NOTION_DATABASE_ID_TW_CLOSE }}
+      TW_OPEN_API_URL: ${{ secrets.TW_OPEN_API_URL }}
+      TW_CLOSE_API_URL: ${{ secrets.TW_CLOSE_API_URL }}
+      TW_OPEN_TAIFEX_DAY_API_URL: ${{ secrets.TW_OPEN_TAIFEX_DAY_API_URL }}
+      TW_OPEN_TAIFEX_NIGHT_API_URL: ${{ secrets.TW_OPEN_TAIFEX_NIGHT_API_URL }}
+      TW_OPEN_TSM_ADR_API_URL: ${{ secrets.TW_OPEN_TSM_ADR_API_URL }}
+      TW_OPEN_TWD_USD_API_URL: ${{ secrets.TW_OPEN_TWD_USD_API_URL }}
+      TW_CLOSE_INSTITUTION_API_URL: ${{ secrets.TW_CLOSE_INSTITUTION_API_URL }}
+      TW_CLOSE_MARGIN_SUMMARY_API_URL: ${{ secrets.TW_CLOSE_MARGIN_SUMMARY_API_URL }}
+      TW_CLOSE_MARGIN_DETAIL_API_URL: ${{ secrets.TW_CLOSE_MARGIN_DETAIL_API_URL }}
+      FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
+      US_OPEN_API_URL: ${{ secrets.US_OPEN_API_URL }}
+      US_CLOSE_API_URL: ${{ secrets.US_CLOSE_API_URL }}
+      US_TREASURY_API_URL: ${{ secrets.US_TREASURY_API_URL }}
+      US_STOOQ_BASE_URL: ${{ secrets.US_STOOQ_BASE_URL }}
+      US_CBOE_VIX_CSV_URL: ${{ secrets.US_CBOE_VIX_CSV_URL }}
+      US_CBOE_MARKET_STATS_URL: ${{ secrets.US_CBOE_MARKET_STATS_URL }}
+      MARKET_API_KEY: ${{ secrets.MARKET_API_KEY }}
+      MARKET_API_AUTH_HEADER: ${{ secrets.MARKET_API_AUTH_HEADER }}
+      MARKET_API_TIMEOUT: ${{ secrets.MARKET_API_TIMEOUT }}
+    steps:
+      - name: checkout repo
+        uses: actions/checkout@v4
+
+      - name: setup python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: install packages
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: verify importability
+        run: |
+          python -m compileall .
+
+      - name: run smoke tests
+        run: |
+          python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: run crawler
+        run: |
+          date
+          python main.py
